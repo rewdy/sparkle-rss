@@ -40,7 +40,7 @@ jobs:
             echo "repository=$repository"
             echo "pr=$PR"
           } >> "$GITHUB_OUTPUT"
-          echo "Review PR #$PR at commit `$SHA` before approving the plan." >> "$GITHUB_STEP_SUMMARY"
+          printf 'Automatically planning PR #%s at commit `%s`.\n' "$PR" "$SHA" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: candidate
@@ -156,7 +156,7 @@ jobs:
             terraform -chdir=tf plan -input=false -no-color >> "$log_dir/terraform.log" 2>&1 || status=$?
           age --encrypt --recipient "$DIAGNOSTICS_RECIPIENT" --output "$DIAGNOSTICS_PATH" "$log_dir/terraform.log"
           echo "encrypted=true" >> "$GITHUB_OUTPUT"
-          echo "Terraform exited with code $status for commit `$SHA`. See the encrypted diagnostics artifact." >> "$GITHUB_STEP_SUMMARY"
+          printf 'Terraform exited with code %s for commit `%s`. See the encrypted diagnostics artifact.\n' "$status" "$SHA" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - uses: actions/upload-artifact@v4
