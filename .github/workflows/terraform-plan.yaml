@@ -79,7 +79,6 @@ jobs:
     needs: [candidate, build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: terraform-plan
     permissions:
       actions: read
       contents: read
