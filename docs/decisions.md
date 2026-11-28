@@ -1192,4 +1192,5 @@ and Terraform validation, including for direct pushes to main. It reuses the
 Lambda artifact built by verification, then creates and applies one production
 Terraform plan. This avoids duplicate quality checks and prevents deployment
 from starting when any verification step fails. Docs-only pushes to main skip
-the workflow, matching the previous deploy path filter.
+the workflow, matching the previous deploy path filter. Lambda ZIP entries use
+a fixed timestamp so deployment plans track source changes instead of build time.

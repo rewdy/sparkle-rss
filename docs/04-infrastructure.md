@@ -44,6 +44,9 @@ Conventions:
 - **Secrets**: one Secrets Manager secret (`sparkle/prod/hmac-key`) read only by the
   `api` function. DSQL needs none (IAM auth).
 
+Lambda ZIP entries use a fixed timestamp so rebuilding unchanged source does
+not create false `source_code_hash` diffs and unnecessary Lambda deployments.
+
 ## Resource inventory
 
 | Module | Resources |
