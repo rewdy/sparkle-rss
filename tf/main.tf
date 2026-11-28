@@ -61,7 +61,7 @@ module "dns" {
 
 module "db" {
   source                 = "./modules/db"
-  allowed_principal_arns = [for role_arn in concat([module.github_oidc.deploy_role_arn]) : role_arn]
+  allowed_principal_arns = [data.aws_iam_role.deploy.arn]
   tags                   = { component = "db" }
 }
 
@@ -165,7 +165,6 @@ module "site" {
 
 module "ingest" {
   source           = "./modules/ingest"
-  depends_on       = [module.github_oidc]
   lambda_zip_dir   = var.lambda_zip_dir
   dsql_cluster_arn = module.db.cluster_arn
   dsql_endpoint    = module.db.endpoint
@@ -174,9 +173,11 @@ module "ingest" {
 
 module "github_oidc" {
   source               = "./modules/github-oidc"
-  github_repo          = var.github_repo
   create_oidc_provider = var.create_oidc_provider
-  state_bucket_arns    = var.state_bucket_arns
+}
+
+data "aws_iam_role" "deploy" {
+  name = "sparkle-rss-github-deploy"
 }
 
 output "app_url" {
@@ -189,7 +190,7 @@ output "db_endpoint" {
 }
 
 output "deploy_role_arn" {
-  value       = module.github_oidc.deploy_role_arn
+  value       = data.aws_iam_role.deploy.arn
   description = "Assume this from GitHub Actions to deploy"
 }
 

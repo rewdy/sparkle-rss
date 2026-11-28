@@ -1,41 +1,3 @@
-data "aws_iam_policy_document" "github_trust" {
-  statement {
-    effect  = "Allow"
-    actions = ["sts:AssumeRoleWithWebIdentity"]
-    principals {
-      type        = "Federated"
-      identifiers = [var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:aud"
-      values   = ["sts.amazonaws.com"]
-    }
-    # Match stable claims where possible, but AWS requires the trust policy to
-    # scope on `sub` (or job_workflow_ref) as well. Some GitHub accounts issue
-    # sub values with embedded IDs (`repo:owner@123/name@456:ref:…`), so match
-    # both shapes; the `repository` equals-condition keeps this pinned to one repo.
-    condition {
-      test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:repository"
-      values   = [var.github_repo]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:ref"
-      values   = ["refs/heads/main"]
-    }
-    condition {
-      test     = "StringLike"
-      variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:${var.github_repo}:ref:refs/heads/main",
-        "repo:*@*/${local.repo_name}@*:ref:refs/heads/main",
-      ]
-    }
-  }
-}
-
 resource "aws_iam_openid_connect_provider" "github" {
   count           = var.create_oidc_provider ? 1 : 0
   url             = "https://token.actions.githubusercontent.com"
@@ -51,124 +13,20 @@ data "aws_iam_openid_connect_provider" "github" {
   url   = "https://token.actions.githubusercontent.com"
 }
 
-locals {
-  repo_name = element(split("/", var.github_repo), 1)
-}
+removed {
+  from = aws_iam_role_policy.deploy
 
-resource "aws_iam_role" "deploy" {
-  name               = "sparkle-rss-github-deploy"
-  assume_role_policy = data.aws_iam_policy_document.github_trust.json
-  tags               = var.tags
-}
-
-locals {
-  service_write_actions = [
-    "cloudfront:*",
-    "apigateway:*",
-    "lambda:*",
-    "cognito-idp:*",
-    "dsql:*",
-    "sqs:*",
-    "scheduler:*",
-    "logs:*",
-    "route53:ListHostedZones*",
-    "route53:GetHostedZone",
-    "route53:ChangeResourceRecordSets",
-    "route53:ListResourceRecordSets",
-    "route53:ListTagsForResource",
-    "route53:GetChange",
-    "acm:*",
-    "cloudwatch:PutMetricAlarm",
-    "cloudwatch:DeleteAlarms",
-    "cloudwatch:DescribeAlarms",
-    "cloudwatch:SetAlarmState",
-    "sns:CreateTopic",
-    "sns:DeleteTopic",
-    "sns:GetTopicAttributes",
-    "sns:SetTopicAttributes",
-    "sns:Subscribe",
-    "sns:Unsubscribe",
-    "sns:ListSubscriptionsByTopic",
-    "sns:Publish",
-    "sns:ListTagsForResource",
-    "sns:TagResource",
-    "sns:UntagResource",
-    "s3:CreateBucket",
-    "cloudwatch:ListTagsForResource",
-    "cloudwatch:TagResource",
-    "cloudwatch:UntagResource",
-    "secretsmanager:CreateSecret",
-    "secretsmanager:DeleteSecret",
-    "secretsmanager:DescribeSecret",
-    "secretsmanager:GetSecretValue",
-    "secretsmanager:PutSecretValue",
-    "secretsmanager:ListSecrets",
-    "secretsmanager:TagResource",
-    "secretsmanager:UntagResource",
-    "secretsmanager:GetResourcePolicy",
-    "secretsmanager:PutResourcePolicy",
-    "secretsmanager:DeleteResourcePolicy",
-    "secretsmanager:ValidateResourcePolicy",
-    "secretsmanager:RestoreSecret",
-    "secretsmanager:RotateSecret",
-    "secretsmanager:CancelRotateSecret",
-  ]
-}
-
-data "aws_iam_policy_document" "deploy" {
-  statement {
-    sid       = "ManagedServices"
-    effect    = "Allow"
-    actions   = local.service_write_actions
-    resources = ["*"]
-  }
-
-  statement {
-    sid     = "WebAssetsBucket"
-    effect  = "Allow"
-    actions = ["s3:*"]
-    resources = [
-      "arn:aws:s3:::sparkle-rss-web-*",
-      "arn:aws:s3:::sparkle-rss-web-*/*",
-      "arn:aws:s3:::sparkle-rss-site-*",
-      "arn:aws:s3:::sparkle-rss-site-*/*",
-      "arn:aws:s3:::sparkle-rss-media-*",
-      "arn:aws:s3:::sparkle-rss-media-*/*",
-    ]
-  }
-
-  statement {
-    sid       = "TerraformStateBucket"
-    effect    = "Allow"
-    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"]
-    resources = concat(var.state_bucket_arns, [for arn in var.state_bucket_arns : "${arn}/*"])
-  }
-
-  statement {
-    sid       = "IamScoped"
-    effect    = "Allow"
-    actions   = ["iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:PassRole", "iam:TagRole", "iam:UpdateAssumeRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:GetRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies"]
-    resources = ["arn:aws:iam::*:role/sparkle-rss-*", "arn:aws:iam::*:role/sparkle-rss-scheduler-invoke"]
-  }
-
-  statement {
-    sid       = "IamRead"
-    effect    = "Allow"
-    actions   = ["iam:ListRoles", "iam:GetPolicyVersion", "iam:GetPolicy", "iam:ListOpenIDConnectProviders", "iam:GetOpenIDConnectProvider", "sts:GetCallerIdentity"]
-    resources = ["*"]
-  }
-
-  statement {
-    sid       = "IamOidcProvider"
-    effect    = "Allow"
-    actions   = ["iam:CreateOpenIDConnectProvider", "iam:DeleteOpenIDConnectProvider", "iam:UpdateOpenIDConnectProviderThumbprint"]
-    resources = ["arn:aws:iam::*:oidc-provider/token.actions.githubusercontent.com"]
+  lifecycle {
+    destroy = false
   }
 }
 
-resource "aws_iam_role_policy" "deploy" {
-  role   = aws_iam_role.deploy.name
-  policy = data.aws_iam_policy_document.deploy.json
+removed {
+  from = aws_iam_role.deploy
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 removed {
