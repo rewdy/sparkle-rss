@@ -87,7 +87,7 @@ Read Later still saves a link when its extractor fails.
 ## Delivery and verification
 
 Migration `0005_dry_violations.sql` is additive and needs no article backfill.
-Migrate before publishing Lambda code; the existing deploy workflow runs migrations
+Migrate before publishing Lambda code; the deploy job runs migrations
 before Terraform updates existing Lambdas. Rollback disables the UI/trigger and
 retains additive schema and extracted bodies. Do not reverse migrations.
 

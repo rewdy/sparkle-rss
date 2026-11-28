@@ -3,11 +3,13 @@
 Phases are ordered by dependency and risk retirement, not by calendar. Each phase has
 explicit exit criteria — do not start the next phase until they pass.
 
-## Current state (updated 2026-11-27, workspace typecheck cycle removed locally)
+## Current state (updated 2026-11-28, deployment waits for CI)
 
 Core service integration suites now live in `packages/core/test`. The database
 package no longer depends on core, so plain `pnpm typecheck` can order the workspace
-tasks. The CI and deploy workflows use the same quality gate.
+tasks. The `ci.yaml` workflow runs verification on pull requests and main pushes;
+its main-only deploy job depends on verification and consumes its Lambda artifact.
+The Terraform plan is required and visible in the PR check summary.
 
 ### Configurable home (2026-11-27)
 
@@ -191,7 +193,7 @@ connectivity from Lambda, and the auth split.
       5-minute schedule with SQS+DLQ wired.
 - [x] CloudFront serves the SPA at the real domain; `/api/*` reaches the Lambda;
       Cognito login works in production (admin-created user verified end-to-end).
-- [x] GH Actions: main-branch apply pipeline (`deploy.yaml`, OIDC, no static keys);
+- [x] GH Actions: main-branch apply pipeline (`ci.yaml`, OIDC, no static keys);
       lambda zip packaging. PR-level terraform plan deferred (solo-maintainer repo).
 
 **Exit:** ✅ `https://app.sparklerss.com` loads the SPA, Cognito tokens authenticate

@@ -44,6 +44,9 @@ Conventions:
 - **Secrets**: one Secrets Manager secret (`sparkle/prod/hmac-key`) read only by the
   `api` function. DSQL needs none (IAM auth).
 
+Lambda ZIP entries use a fixed timestamp so rebuilding unchanged source does
+not create false `source_code_hash` diffs and unnecessary Lambda deployments.
+
 ## Resource inventory
 
 | Module | Resources |
@@ -79,36 +82,26 @@ is configured by the repository variable `TF_PLAN_ROLE_ARN`; `AWS_REGION` is
 also a repository variable. The job does not require a manual approval or a
 diagnostics encryption key. Terraform failures fail the required check.
 
-Merging to `main` automatically runs the deploy workflow, which creates a plan
-and applies that plan. The deploy role is configured by `AWS_DEPLOY_ROLE_ARN`.
-To use this workflow in a fork, configure the fork's GitHub OIDC trust and these
-role/region repository variables for its AWS account.
+On pushes to `main`, the deploy job runs only after the full `verify` job
+succeeds. This includes direct pushes if branch protection is ever disabled.
+The job uses the Lambda and marketing-site artifacts from verification, creates
+a fresh production plan, and applies that exact plan. A CI failure skips deployment. The deploy
+role is configured by `AWS_DEPLOY_ROLE_ARN`. To use this workflow in a fork,
+configure the fork's GitHub OIDC trust and these role/region repository
+variables for its AWS account.
 
 The shared `gitlab-aws-infra` stack owns `sparkle-rss-github-deploy` and its
 AWS-managed `AdministratorAccess` attachment. The role accepts only the exact
 Sparkle OIDC identity for protected `main`. Sparkle uses the existing role ARN
-for CI and DSQL authorization. The deploy workflow uses no static AWS keys.
+for CI and DSQL authorization. Deployment uses no static AWS keys.
 
 ```
-ci.yaml (pull_request + push to main — no deploy)
-  pnpm install --frozen-lockfile
-  pnpm lint && pnpm typecheck
-  pnpm test                # vitest units + integration, incl. the API contract and
-                           # greader conformance suites (service Postgres)
-  pnpm build               # web + lambda bundles + static marketing site (uploaded as artifact)
-  tf: terraform fmt -check -recursive && init -backend=false && validate
-
-deploy.yaml (push to main; `paths-ignore: docs/**, *.md` — docs-only pushes skip it)
-  pnpm install --frozen-lockfile
-  OIDC assume deploy role
-  terraform init (S3 backend) → collect deployment outputs
-  quality gate: pnpm lint && pnpm typecheck && pnpm test
-  pnpm build (web bundle is configuration-free; lambda zips; site)
-  terraform plan -out=tfplan → terraform apply -auto-approve tfplan
-  db migrations: pnpm --filter @sparkle/db exec tsx src/migrate.ts (DSQL IAM token)
-  aws s3 sync apps/web/dist s3://$ASSETS_BUCKET --delete (+ CloudFront invalidation)
-  aws s3 sync apps/site/dist s3://$SITE_BUCKET --delete (+ CloudFront invalidation), gated
-     on the site module being enabled
+ci.yaml (pull_request + push to main; docs-only main pushes are skipped)
+  verify: install → lint → typecheck → tests → build → Terraform fmt/validate
+  deploy (push to main only; needs successful verify):
+    download verified Lambda and site artifacts → OIDC assume deploy role
+    Terraform init → plan → apply that exact plan
+    DB migrations → web/site assets + CloudFront invalidations
 ```
 
 Deploy order in the pipeline: `terraform apply` (Lambdas + everything else) → DB

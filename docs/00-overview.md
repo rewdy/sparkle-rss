@@ -77,7 +77,7 @@ sparkle-rss/
 ├─ tf/
 │  ├─ modules/            # web, api, ingest, db, auth, dns terraform modules
 │  └─ (root)             # variables.tf = single fork config, main.tf composition
-└─ .github/workflows/     # ci.yaml, deploy.yaml
+└─ .github/workflows/     # ci.yaml (verification, PR plan, main deployment)
 ```
 
 ## Documentation map

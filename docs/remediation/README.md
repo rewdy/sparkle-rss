@@ -5,7 +5,7 @@ The review covered Sparkle RSS at `e808ab3`. These documents are planning inputs
 | Order | Brief |
 | --- | --- |
 | 1 | [Restrict Terraform plan access](01-restrict-terraform-plan-access.md) |
-| 2 | [Require integration tests before deployment](02-require-deployment-integration-tests.md) |
+| 2 | [x] [Require integration tests before deployment](02-require-deployment-integration-tests.md) |
 | 3 | [Harden outbound feed and image requests](03-harden-outbound-feed-requests.md) |
 | 4 | [Restore Google Reader compatibility](04-restore-greader-compatibility.md) |
 | 5 | [Fix ingestion retries and unsubscribe consistency](05-fix-ingest-retries-and-unsubscribe.md) |
