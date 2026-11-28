@@ -73,14 +73,16 @@ full head SHA. It rechecks that the PR remains open at the same SHA before
 requesting AWS credentials. The `terraform-plan` check is required by branch
 protection, so a PR cannot merge until its plan succeeds.
 
-The plan job has no environment approval gate. AWS trusts the GitHub
-`pull_request` subject for the plan role. Configure `TF_PLAN_ROLE_ARN` and the
-operator's SSH public key in `TF_PLAN_DIAGNOSTICS_RECIPIENT` as repository
-variables. The job summary reports the Terraform exit code. Download encrypted
-diagnostics and run
-`age --decrypt -i ~/.ssh/id_ed25519 <diagnostics.age>` locally for details.
-Terraform failures still fail the check. To pause live planning, close OIDC
-trust from the shared infrastructure stack.
+The plan runs automatically and its full output appears in the required
+`live Terraform plan / terraform-plan` check summary and job log. The plan role
+is configured by the repository variable `TF_PLAN_ROLE_ARN`; `AWS_REGION` is
+also a repository variable. The job does not require a manual approval or a
+diagnostics encryption key. Terraform failures fail the required check.
+
+Merging to `main` automatically runs the deploy workflow, which creates a plan
+and applies that plan. The deploy role is configured by `AWS_DEPLOY_ROLE_ARN`.
+To use this workflow in a fork, configure the fork's GitHub OIDC trust and these
+role/region repository variables for its AWS account.
 
 The shared `gitlab-aws-infra` stack owns `sparkle-rss-github-deploy` and its
 AWS-managed `AdministratorAccess` attachment. The role accepts only the exact

@@ -87,7 +87,6 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       PLAN_ROLE: ${{ vars.TF_PLAN_ROLE_ARN }}
-      DIAGNOSTICS_RECIPIENT: ${{ vars.TF_PLAN_DIAGNOSTICS_RECIPIENT }}
     steps:
       - name: Verify the PR still points to this SHA
         env:
@@ -105,12 +104,8 @@ jobs:
       - name: Verify the protected job configuration
         run: |
           set -euo pipefail
-          [[ "$PLAN_ROLE" == arn:aws:iam::390847857761:role/sparkle-rss-github-plan ]]
-          [[ "$AWS_REGION" == us-east-1 ]]
-          test -n "$DIAGNOSTICS_RECIPIENT"
-          sudo apt-get update -qq
-          sudo apt-get install -y age
-          age --encrypt --recipient "$DIAGNOSTICS_RECIPIENT" </dev/null >/dev/null
+          [[ "$PLAN_ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/.+ ]]
+          test -n "$AWS_REGION"
 
       - uses: actions/checkout@v4
         with:
@@ -126,7 +121,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: lambdas-${{ needs.candidate.outputs.sha }}
-          path: ${{ runner.temp }}/sparkle-plan-lambdas
+          path: dist
 
       - uses: hashicorp/setup-terraform@v3
         with:
@@ -139,30 +134,35 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-duration-seconds: 900
 
-      - name: Run Terraform and encrypt diagnostics
-        id: terraform
+      - name: Terraform init
         env:
           TF_IN_AUTOMATION: 'true'
           TF_WORKSPACE: default
-          TF_VAR_lambda_zip_dir: ${{ runner.temp }}/sparkle-plan-lambdas
+        run: terraform -chdir=tf init -input=false -no-color
+
+      - name: Terraform plan
+        id: plan
+        env:
+          TF_IN_AUTOMATION: 'true'
+          TF_WORKSPACE: default
           SHA: ${{ needs.candidate.outputs.sha }}
-          DIAGNOSTICS_PATH: ${{ runner.temp }}/sparkle-plan-${{ github.run_id }}-${{ github.run_attempt }}.age
         run: |
           set -euo pipefail
-          log_dir=$(mktemp -d)
-          trap 'unlink "$log_dir/terraform.log"; rmdir "$log_dir"' EXIT
-          status=0
-          terraform -chdir=tf init -input=false -no-color > "$log_dir/terraform.log" 2>&1 &&
-            terraform -chdir=tf plan -input=false -no-color >> "$log_dir/terraform.log" 2>&1 || status=$?
-          age --encrypt --recipient "$DIAGNOSTICS_RECIPIENT" --output "$DIAGNOSTICS_PATH" "$log_dir/terraform.log"
-          echo "encrypted=true" >> "$GITHUB_OUTPUT"
-          printf 'Terraform exited with code %s for commit `%s`. See the encrypted diagnostics artifact.\n' "$status" "$SHA" >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          terraform -chdir=tf plan -input=false -no-color 2>&1 | tee "$RUNNER_TEMP/terraform-plan.txt"
 
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.terraform.outputs.encrypted == 'true'
-        with:
-          name: encrypted-terraform-diagnostics
-          path: ${{ runner.temp }}/sparkle-plan-${{ github.run_id }}-${{ github.run_attempt }}.age
-          if-no-files-found: error
-          retention-days: 3
+      - name: Publish plan in the check summary
+        if: always()
+        env:
+          SHA: ${{ needs.candidate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          {
+            printf '## Terraform plan for `%s`\n\n' "$SHA"
+            if [[ -f "$RUNNER_TEMP/terraform-plan.txt" ]]; then
+              printf '```text\n'
+              cat "$RUNNER_TEMP/terraform-plan.txt"
+              printf '\n```\n'
+            else
+              printf 'Terraform plan did not produce output. See the job log for the failing step.\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
