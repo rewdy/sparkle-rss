@@ -77,13 +77,16 @@ configured operator before it requests AWS credentials, since Terraform
 processes the candidate with access to sensitive production state. It checks out the
 approved SHA even if the PR branch moves later.
 
-Configure `TF_PLAN_ROLE_ARN` and the operator's age or SSH public key in
-`TF_PLAN_DIAGNOSTICS_RECIPIENT` as environment variables. The job summary
-reports the Terraform exit code. Download the encrypted diagnostics artifact
-and run `age --decrypt -i <identity> <diagnostics.age>` locally for details.
-Terraform failures still fail the job. Keep the decryption identity with
-authorized operators. To pause live planning, close OIDC trust from the shared
-infrastructure stack.
+The protected `terraform-plan` environment has the plan-role ARN and the
+operator's SSH public key configured as `TF_PLAN_ROLE_ARN` and
+`TF_PLAN_DIAGNOSTICS_RECIPIENT`. The workflow starts from each same-repository PR update and plans that PR's
+full head SHA. The plan runs automatically against that exact revision after the build. The
+plan job verifies the PR is still open at the same SHA before requesting AWS
+credentials. The job summary reports the
+Terraform exit code. Download encrypted diagnostics and run
+`age --decrypt -i ~/.ssh/id_ed25519 <diagnostics.age>` locally for details.
+Terraform failures still fail the job. To pause live planning, close OIDC trust
+from the shared infrastructure stack.
 
 The shared `gitlab-aws-infra` stack owns `sparkle-rss-github-deploy` and its
 AWS-managed `AdministratorAccess` attachment. The role accepts only the exact

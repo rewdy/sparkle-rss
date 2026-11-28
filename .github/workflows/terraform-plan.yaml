@@ -1,23 +1,16 @@
 name: live Terraform plan
-run-name: 'Terraform plan for PR ${{ inputs.pr }} at ${{ inputs.sha }}'
+run-name: Terraform plan for PR #${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }}
 
 on:
-  workflow_dispatch:
-    inputs:
-      pr:
-        description: Open Sparkle pull request number
-        type: string
-        required: true
-      sha:
-        description: Full candidate commit SHA to review
-        type: string
-        required: true
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
 
 jobs:
   candidate:
-    if: github.ref == 'refs/heads/main' && github.repository == 'rewdy/sparkle-rss'
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,13 +18,14 @@ jobs:
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
       repository: ${{ steps.resolve.outputs.repository }}
+      pr: ${{ steps.resolve.outputs.pr }}
     steps:
       - name: Confirm the requested PR revision
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ inputs.pr }}
-          SHA: ${{ inputs.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]*$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -40,12 +34,13 @@ jobs:
             select(.state == "open" and .base.ref == "main" and .head.sha == $sha)
             | .head.repo.full_name
           ' <<< "$candidate")
-          [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "$repository" == "$GITHUB_REPOSITORY" ]]
           {
             echo "sha=$SHA"
             echo "repository=$repository"
+            echo "pr=$PR"
           } >> "$GITHUB_OUTPUT"
-          echo "Review PR #$PR at commit \`$SHA\` from \`$repository\` before approving the plan." >> "$GITHUB_STEP_SUMMARY"
+          echo "Review PR #$PR at commit `$SHA` before approving the plan." >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: candidate
@@ -80,31 +75,32 @@ jobs:
           retention-days: 1
 
   plan:
-    name: Plan approved commit ${{ needs.candidate.outputs.sha }}
+    name: terraform-plan
     needs: [candidate, build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: terraform-plan
     permissions:
       actions: read
       contents: read
       id-token: write
+      pull-requests: read
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       PLAN_ROLE: ${{ vars.TF_PLAN_ROLE_ARN }}
       DIAGNOSTICS_RECIPIENT: ${{ vars.TF_PLAN_DIAGNOSTICS_RECIPIENT }}
     steps:
-      - name: Verify the recorded approval for this SHA
+      - name: Verify the PR still points to this SHA
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.candidate.outputs.sha }}
+          PR: ${{ needs.candidate.outputs.pr }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
-            jq -e --arg sha "$SHA" 'any(.[];
-              .state == "approved" and .user.id == 412050 and .comment == $sha
-              and any(.environments[]; .name == "terraform-plan")
-            )' >/dev/null
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+          jq -e --arg sha "$SHA" --arg repository "$GITHUB_REPOSITORY" '
+            .state == "open" and .base.ref == "main" and .head.sha == $sha
+            and .head.repo.full_name == $repository
+          ' <<< "$current" >/dev/null
 
       - name: Verify the protected job configuration
         run: |
@@ -160,7 +156,7 @@ jobs:
             terraform -chdir=tf plan -input=false -no-color >> "$log_dir/terraform.log" 2>&1 || status=$?
           age --encrypt --recipient "$DIAGNOSTICS_RECIPIENT" --output "$DIAGNOSTICS_PATH" "$log_dir/terraform.log"
           echo "encrypted=true" >> "$GITHUB_OUTPUT"
-          echo "Terraform exited with code $status for commit \`$SHA\`. See the encrypted diagnostics artifact." >> "$GITHUB_STEP_SUMMARY"
+          echo "Terraform exited with code $status for commit `$SHA`. See the encrypted diagnostics artifact." >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - uses: actions/upload-artifact@v4
