@@ -67,26 +67,22 @@ backend configuration change after the handoff, run `terraform -chdir=tf init
 
 ### Reviewing a live Terraform plan
 
-Live planning stays unavailable until the central role and the GitHub
-`terraform-plan` environment are configured. Dispatch **live Terraform plan**
-from protected `main` with the PR number and its full head commit SHA. Review the
-SHA in the run summary and review the candidate Terraform, providers and modules
-before approving the environment deployment. Paste only the full SHA into the
-approval comment. The job checks that GitHub recorded that approval from the
-configured operator before it requests AWS credentials, since Terraform
-processes the candidate with access to sensitive production state. It checks out the
-approved SHA even if the PR branch moves later.
+For same-repository pull requests, the workflow builds the candidate revision
+without AWS credentials, then runs Terraform automatically against that PR's
+full head SHA. It rechecks that the PR remains open at the same SHA before
+requesting AWS credentials. The `terraform-plan` check is required by branch
+protection, so a PR cannot merge until its plan succeeds.
 
-The protected `terraform-plan` environment has the plan-role ARN and the
-operator's SSH public key configured as `TF_PLAN_ROLE_ARN` and
-`TF_PLAN_DIAGNOSTICS_RECIPIENT`. The workflow starts from each same-repository PR update and plans that PR's
-full head SHA. The plan runs automatically against that exact revision after the build. The
-plan job verifies the PR is still open at the same SHA before requesting AWS
-credentials. The job summary reports the
-Terraform exit code. Download encrypted diagnostics and run
-`age --decrypt -i ~/.ssh/id_ed25519 <diagnostics.age>` locally for details.
-Terraform failures still fail the job. To pause live planning, close OIDC trust
-from the shared infrastructure stack.
+The plan runs automatically and its full output appears in the required
+`live Terraform plan / terraform-plan` check summary and job log. The plan role
+is configured by the repository variable `TF_PLAN_ROLE_ARN`; `AWS_REGION` is
+also a repository variable. The job does not require a manual approval or a
+diagnostics encryption key. Terraform failures fail the required check.
+
+Merging to `main` automatically runs the deploy workflow, which creates a plan
+and applies that plan. The deploy role is configured by `AWS_DEPLOY_ROLE_ARN`.
+To use this workflow in a fork, configure the fork's GitHub OIDC trust and these
+role/region repository variables for its AWS account.
 
 The shared `gitlab-aws-infra` stack owns `sparkle-rss-github-deploy` and its
 AWS-managed `AdministratorAccess` attachment. The role accepts only the exact
