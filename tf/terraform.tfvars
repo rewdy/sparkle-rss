@@ -12,6 +12,3 @@ site_domain = "sparklerss.com"
 allow_signups = false
 
 name_prefix = "sparkle"
-github_repo = "rewdy/sparkle-rss"
-
-state_bucket_arns = ["arn:aws:s3:::drewmey--devops-tf-state"]

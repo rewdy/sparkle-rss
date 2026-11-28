@@ -16,7 +16,7 @@ tf/
 │  ├─ ingest/       # EventBridge Scheduler, SQS queue + DLQ + redrive,
 │  │                # orchestrator & worker Lambdas, roles, private media bucket
 │  ├─ db/           # Aurora DSQL cluster + IAM policy wiring
-│  └─ github-oidc/  # OIDC provider lookup/creation + deploy role for CI
+│  └─ github-oidc/  # GitHub OIDC provider lookup or creation
 ├─ variables.tf        # THE single fork config: app_domain, deploy_site,
 │                      # site_domain, allow_signups, prefixes, repo
 ├─ main.tf             # module composition + inline S3 backend block
@@ -64,6 +64,7 @@ The default production state key remains the same. If Terraform reports a
 backend configuration change after the handoff, run `terraform -chdir=tf init
 -reconfigure` to adopt the new workspace discovery prefix.
 
+
 ### Reviewing a live Terraform plan
 
 Live planning stays unavailable until the central role and the GitHub
@@ -80,13 +81,14 @@ Configure `TF_PLAN_ROLE_ARN` and the operator's age or SSH public key in
 `TF_PLAN_DIAGNOSTICS_RECIPIENT` as environment variables. The job summary
 reports the Terraform exit code. Download the encrypted diagnostics artifact
 and run `age --decrypt -i <identity> <diagnostics.age>` locally for details.
-The GitHub Actions run name includes the reviewed commit, so you can match the
-downloaded diagnostics to that run. Terraform failures still fail the job. Keep the decryption identity with
+Terraform failures still fail the job. Keep the decryption identity with
 authorized operators. To pause live planning, close OIDC trust from the shared
 infrastructure stack.
 
-OIDC role per repo (`gh-oidc/sparkle-rss-deploy`) with permissions limited to the
-resources Terraform manages; no static AWS keys anywhere.
+The shared `gitlab-aws-infra` stack owns `sparkle-rss-github-deploy` and its
+AWS-managed `AdministratorAccess` attachment. The role accepts only the exact
+Sparkle OIDC identity for protected `main`. Sparkle uses the existing role ARN
+for CI and DSQL authorization. The deploy workflow uses no static AWS keys.
 
 ```
 ci.yaml (pull_request + push to main — no deploy)

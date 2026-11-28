@@ -63,20 +63,10 @@ variable "name_prefix" {
   default     = "sparkle"
 }
 
-variable "github_repo" {
-  description = "GitHub repo allowed to deploy via OIDC (owner/name)"
-  type        = string
-}
-
 variable "create_oidc_provider" {
   description = "Create the GitHub OIDC identity provider. False if it already exists in the account."
   type        = bool
   default     = true
-}
-
-variable "state_bucket_arns" {
-  description = "ARNs of the Terraform state bucket(s) the pipeline reads/writes"
-  type        = list(string)
 }
 
 # --- Build & runtime --------------------------------------------------------

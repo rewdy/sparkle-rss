@@ -288,6 +288,9 @@ usage window; design direction: terminal-inspired, colors adjustable.
 This is the working backlog. Items are ordered by value/risk; each is a good
 session-sized chunk. Check one off (and log it in `docs/decisions.md`) as it lands.
 
+- [ ] **Code quality remediation** — see the [seven change briefs](remediation/README.md)
+      for scope, sequencing, and acceptance criteria.
+
 - [x] **Configurable home view** — account Settings controls the root redirect and sidebar
       ordering for All, Unread, and Today.
 
