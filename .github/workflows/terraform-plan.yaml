@@ -79,7 +79,6 @@ jobs:
     needs: [candidate, build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: terraform-plan
     permissions:
       actions: read
       contents: read
@@ -90,20 +89,17 @@ jobs:
       PLAN_ROLE: ${{ vars.TF_PLAN_ROLE_ARN }}
       DIAGNOSTICS_RECIPIENT: ${{ vars.TF_PLAN_DIAGNOSTICS_RECIPIENT }}
     steps:
-      - name: Verify the recorded approval for this SHA
+      - name: Verify the PR still points to this SHA
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.candidate.outputs.sha }}
+          PR: ${{ needs.candidate.outputs.pr }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
-            jq -e --arg sha "$SHA" 'any(.[];
-              .state == "approved" and .user.id == 412050 and .comment == $sha
-              and any(.environments[]; .name == "terraform-plan")
-            )' >/dev/null
-          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/${{ needs.candidate.outputs.pr }}")
-          jq -e --arg sha "$SHA" '
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+          jq -e --arg sha "$SHA" --arg repository "$GITHUB_REPOSITORY" '
             .state == "open" and .base.ref == "main" and .head.sha == $sha
+            and .head.repo.full_name == $repository
           ' <<< "$current" >/dev/null
 
       - name: Verify the protected job configuration

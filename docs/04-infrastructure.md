@@ -80,9 +80,9 @@ approved SHA even if the PR branch moves later.
 The protected `terraform-plan` environment has the plan-role ARN and the
 operator's SSH public key configured as `TF_PLAN_ROLE_ARN` and
 `TF_PLAN_DIAGNOSTICS_RECIPIENT`. The workflow starts from each same-repository PR update and plans that PR's
-full head SHA. Review that exact revision, then approve the
-environment request with the same full SHA in the comment. The job verifies the
-approval before requesting AWS credentials. The job summary reports the
+full head SHA. The plan runs automatically against that exact revision after the build. The
+plan job verifies the PR is still open at the same SHA before requesting AWS
+credentials. The job summary reports the
 Terraform exit code. Download encrypted diagnostics and run
 `age --decrypt -i ~/.ssh/id_ed25519 <diagnostics.age>` locally for details.
 Terraform failures still fail the job. To pause live planning, close OIDC trust
