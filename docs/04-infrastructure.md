@@ -73,10 +73,12 @@ full head SHA. It rechecks that the PR remains open at the same SHA before
 requesting AWS credentials. The `terraform-plan` check is required by branch
 protection, so a PR cannot merge until its plan succeeds.
 
-The protected `terraform-plan` environment has the plan-role ARN and the
-operator's SSH public key configured as `TF_PLAN_ROLE_ARN` and
-`TF_PLAN_DIAGNOSTICS_RECIPIENT`. The job summary reports the Terraform exit
-code. Download encrypted diagnostics and run
+The `terraform-plan` environment matches the OIDC trust configured in the shared
+infrastructure stack. It has no required reviewers or wait timer, so the plan
+does not pause for a manual action. Configure `TF_PLAN_ROLE_ARN` and the
+operator's SSH public key in `TF_PLAN_DIAGNOSTICS_RECIPIENT` as repository
+variables. The job summary reports the Terraform exit code. Download encrypted
+diagnostics and run
 `age --decrypt -i ~/.ssh/id_ed25519 <diagnostics.age>` locally for details.
 Terraform failures still fail the check. To pause live planning, close OIDC
 trust from the shared infrastructure stack.
