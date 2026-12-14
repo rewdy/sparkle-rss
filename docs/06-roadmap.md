@@ -3,13 +3,15 @@
 Phases are ordered by dependency and risk retirement, not by calendar. Each phase has
 explicit exit criteria — do not start the next phase until they pass.
 
-## Current state (updated 2026-11-28, deployment waits for CI)
+## Current state (updated 2026-12-13, PR plans use the standard event)
 
 Core service integration suites now live in `packages/core/test`. The database
 package no longer depends on core, so plain `pnpm typecheck` can order the workspace
 tasks. The `ci.yaml` workflow runs verification on pull requests and main pushes;
 its main-only deploy job depends on verification and consumes its Lambda artifact.
 The Terraform plan is required and visible in the PR check summary.
+The live plan uses `pull_request`; the required check fails for a PR from
+another repository because it cannot assume this repository's AWS plan role.
 
 ### Configurable home (2026-11-27)
 

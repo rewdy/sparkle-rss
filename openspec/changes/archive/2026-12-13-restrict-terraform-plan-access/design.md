@@ -9,13 +9,14 @@ the same generated role pattern as its GitLab roles.
 
 ## Decisions
 
-1. **Plan the PR revision automatically.** The trusted
-   `pull_request_target` workflow resolves and checks the PR head SHA, builds
-   the Lambda artifacts without AWS credentials, checks out that exact SHA,
-   and assumes the plan role only for the Terraform plan. The plan output is
-   written to the required check summary and remains in the job log. A failed
-   plan fails the required `terraform-plan` check. No manual dispatch or
-   approval step is used.
+1. **Plan the PR revision automatically.** The `pull_request` workflow resolves
+   and checks the PR head SHA, builds the Lambda artifacts without AWS
+   credentials, checks out that exact SHA, and assumes the plan role only for
+   Terraform planning. The plan output is written to the required check summary
+   and remains in the job log. A failed or ineligible plan fails the required
+   `terraform-plan` check. No manual dispatch or approval step is used. GitHub
+   now blocks `pull_request_target` by default on public repositories, so using
+   the ordinary event avoids requiring a repository-specific Actions policy.
 2. **Keep the plan role read-only for application infrastructure.** The shared
    stack attaches AWS-managed `ReadOnlyAccess`. Its inline guardrails allow the
    configured state read and lock operations while denying unrelated state

@@ -70,11 +70,16 @@ backend configuration change after the handoff, run `terraform -chdir=tf init
 
 ### Reviewing a live Terraform plan
 
-For same-repository pull requests, the workflow builds the candidate revision
+For same-repository pull requests, the `pull_request` workflow builds the candidate revision
 without AWS credentials, then runs Terraform automatically against that PR's
 full head SHA. It rechecks that the PR remains open at the same SHA before
 requesting AWS credentials. The `terraform-plan` check is required by branch
 protection, so a PR cannot merge until its plan succeeds.
+
+The workflow uses the ordinary `pull_request` event so public forks do not need
+a repository-level Actions exception. A PR from another repository cannot use
+this repo's AWS plan role; its required plan check fails, so it cannot merge
+without being opened from a branch in this repository.
 
 The plan runs automatically and its full output appears in the required
 `live Terraform plan / terraform-plan` check summary and job log. The plan role

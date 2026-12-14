@@ -1194,3 +1194,13 @@ Terraform plan. This avoids duplicate quality checks and prevents deployment
 from starting when any verification step fails. Docs-only pushes to main skip
 the workflow, matching the previous deploy path filter. Lambda ZIP entries use
 a fixed timestamp so deployment plans track source changes instead of build time.
+
+## 2026-12-13 — Use the standard pull request event for live plans
+
+GitHub began blocking `pull_request_target` by default for public repositories.
+The live Terraform workflow now uses the ordinary `pull_request` event and the
+existing plan role's `pull_request` OIDC subject. Only same-repository PRs can
+assume that role; a PR from another repository fails the required plan check,
+so it cannot merge without being replanned from a branch in this repository.
+This avoids a repository-specific GitHub Actions exception and keeps the plan
+automatic for normal PRs.

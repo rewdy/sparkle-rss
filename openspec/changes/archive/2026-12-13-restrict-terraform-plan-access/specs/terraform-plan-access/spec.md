@@ -10,7 +10,9 @@ AWS permissions and ensuring only fully verified main revisions deploy.
 ### Requirement: Pull requests receive an automatic live plan
 
 Sparkle SHALL build and plan the exact head revision of every same-repository
-pull request without requiring a manual workflow action.
+pull request without requiring a manual workflow action. A pull request from a
+different repository SHALL fail the required plan check because it cannot use
+the repository's AWS plan role.
 
 #### Scenario: Pull request is opened or updated
 
@@ -23,6 +25,12 @@ pull request without requiring a manual workflow action.
 
 - **WHEN** the pull request head changes before the plan obtains AWS credentials
 - **THEN** the workflow does not plan a different or stale candidate SHA
+
+#### Scenario: Pull request comes from another repository
+
+- **WHEN** a pull request's head repository differs from the base repository
+- **THEN** the required `terraform-plan` check fails without assuming the AWS
+  plan role
 
 ### Requirement: The live plan is visible and required for merge
 
