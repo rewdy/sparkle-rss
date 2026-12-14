@@ -40,7 +40,11 @@ for (const [name, entry] of Object.entries(entries)) {
     output.on('close', () => resolve());
     archive.on('error', reject);
     archive.pipe(output);
-    archive.file(path.join(outDir, `${name}.js`), { name: `${name}.js` });
+    archive.file(path.join(outDir, `${name}.js`), {
+      name: `${name}.js`,
+      // Stable ZIP metadata keeps unchanged Lambda source hashes unchanged.
+      date: new Date('1980-01-01T00:00:00.000Z'),
+    });
     void archive.finalize();
   });
   console.log(`built ${zipPath}`);

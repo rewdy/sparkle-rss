@@ -1,10 +1,18 @@
 # Require integration tests before deployment
 
+**Status: implemented 2026-11-28.** The main-only deploy job now depends on the
+same workflow's successful `verify` job, which runs the database-backed suite
+against disposable Postgres. A failed or skipped verification prevents deploy,
+including after a direct push to main. The deploy job no longer repeats tests.
+
 ## Problem
 
-PR CI provisions disposable Postgres and sets `TEST_DATABASE_URL`. The deploy workflow runs the same test command without either prerequisite. In the review at `e808ab3`, Vitest exited successfully with 111 skips when the variable was unset, including all Google Reader conformance tests.
+At review commit `e808ab3`, PR CI provisioned disposable Postgres and set
+`TEST_DATABASE_URL`, but the separate deploy workflow ran the same test command
+without either prerequisite. Vitest exited successfully with 111 skips,
+including all Google Reader conformance tests.
 
-[PR verification](../../.github/workflows/ci.yaml) · [Deploy workflow](../../.github/workflows/deploy.yaml) · [Vitest discovery](../../vitest.config.ts) · [Local testing guide](../07-local-development.md)
+[PR verification and deployment](../../.github/workflows/ci.yaml) · [Vitest discovery](../../vitest.config.ts) · [Local testing guide](../07-local-development.md)
 
 ## Scope
 
