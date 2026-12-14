@@ -1204,3 +1204,11 @@ assume that role; a PR from another repository fails the required plan check,
 so it cannot merge without being replanned from a branch in this repository.
 This avoids a repository-specific GitHub Actions exception and keeps the plan
 automatic for normal PRs.
+
+## 2026-12-14 — Size inline video with the reader's article styles
+
+Use the article body's existing responsive image rule for native video. The
+width cap and automatic height handle both publisher dimensions and dimensions
+available after metadata loads, including in previously stored HTML. Chromium
+fixtures at 320px and 1440px confirmed that the scoped rule resolves the overflow
+with the existing ScrollArea configuration.

@@ -3,7 +3,7 @@
 Phases are ordered by dependency and risk retirement, not by calendar. Each phase has
 explicit exit criteria — do not start the next phase until they pass.
 
-## Current state (updated 2026-12-13, PR plans use the standard event)
+## Current state (updated 2026-12-14)
 
 Core service integration suites now live in `packages/core/test`. The database
 package no longer depends on core, so plain `pnpm typecheck` can order the workspace
@@ -12,6 +12,17 @@ its main-only deploy job depends on verification and consumes its Lambda artifac
 The Terraform plan is required and visible in the PR check summary.
 The live plan uses `pull_request`; the required check fails for a PR from
 another repository because it cannot assume this repository's AWS plan role.
+
+### Responsive article video (2026-12-14)
+
+Native video now fits the web reader column. In local Chromium at 320px and
+1440px, the reader's horizontal scroll width matched its viewport after the fix
+(previously 1296px and 1654px). The fixture covered declared dimensions, intrinsic
+size after metadata, native play/pause, Original and Fetched article tabs, and
+a saved URL article. All 37 targeted tests, lint, typecheck, and web build passed.
+OpenSpec `2026-12-14-fix-article-video-overflow` is archived and the
+`article-reader-media` spec is synced. Production verification and deployment
+are pending.
 
 ### Configurable home (2026-11-27)
 

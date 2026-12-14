@@ -115,7 +115,8 @@
   font-size: 1rem;
   line-height: 1.7;
 }
-.reading-content img { max-width: 100%; height: auto; }
+.reading-content img,
+.reading-content video { max-width: 100%; height: auto; }
 .reading-content pre {
   overflow-x: auto;
   padding: var(--mantine-spacing-xs);

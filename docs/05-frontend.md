@@ -141,6 +141,10 @@ Leaving the reader discards any pending navigation from the request.
 - Article opens as a focused single-column reading pane (in-place overlay on desktop,
   full-screen full-bleed on mobile) at `<stream>/e/:id`. Back/Esc returns to the list
   preserving scroll position.
+- Native video in the article body fits the available column and keeps its aspect
+  ratio and any native controls. Smaller videos keep their usual size. The same
+  rule applies to Original, Fetched article, and saved URL bodies, including
+  previously stored articles.
 - Date-grouped thumbnail list (Today/Yesterday/This week/Older), **virtualized** with
   `@tanstack/react-virtual` (v3, `directDomUpdates`): day-group headers + entries
   flatten into one flat virtualized row list; row heights measured dynamically (titles wrap);
