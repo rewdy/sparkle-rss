@@ -49,3 +49,4 @@ the same generated role pattern as its GitLab roles.
   The plan was visible and reported the expected one-time three Lambda updates.
 - The push to main passed verification, applied the same saved plan, and
   completed database migrations and asset publication successfully.
+- OpenSpec validation passed for all specs and archived changes.
