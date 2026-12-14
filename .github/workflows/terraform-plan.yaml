@@ -2,7 +2,7 @@ name: live Terraform plan
 run-name: Terraform plan for PR #${{ github.event.pull_request.number }} at ${{ github.event.pull_request.head.sha }}
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -10,7 +10,6 @@ permissions: {}
 
 jobs:
   candidate:
-    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -77,6 +76,7 @@ jobs:
   plan:
     name: terraform-plan
     needs: [candidate, build]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -88,6 +88,17 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION }}
       PLAN_ROLE: ${{ vars.TF_PLAN_ROLE_ARN }}
     steps:
+      - name: Require a valid same-repository candidate build
+        env:
+          CANDIDATE_RESULT: ${{ needs.candidate.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_RESULT" == success && "$BUILD_RESULT" == success ]] || {
+            echo "The live plan requires a verified same-repository PR revision and successful build." >&2
+            exit 1
+          }
+
       - name: Verify the PR still points to this SHA
         env:
           GH_TOKEN: ${{ github.token }}
