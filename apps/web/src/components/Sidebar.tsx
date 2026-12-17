@@ -94,6 +94,13 @@ export function Sidebar({
     queryFn: api.readLater.count,
   });
 
+  const rulesQ = useQuery({ queryKey: qk.rules, queryFn: api.rules.list });
+  const inboxQ = useQuery({
+    queryKey: qk.inboxCount,
+    queryFn: api.inboxCount,
+    enabled: (rulesQ.data?.rules.length ?? 0) > 0,
+  });
+
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const qc = useQueryClient();
@@ -204,6 +211,27 @@ export function Sidebar({
         </Menu>
       </Group>
 
+      {(rulesQ.data?.rules.length ?? 0) > 0 && (
+        <NavLink
+          component={Link}
+          href="/inbox"
+          active={location.startsWith("/inbox")}
+          onClick={onNavigate}
+          label={
+            <Group justify="space-between">
+              <Text size="sm">Inbox</Text>
+              {inboxQ.isError ? (
+                <Text size="xs" c="dimmed">
+                  unavailable
+                </Text>
+              ) : (
+                unreadBadge(inboxQ.data?.unread ?? 0)
+              )}
+            </Group>
+          }
+          leftSection={<LuInbox size={15} />}
+        />
+      )}
       {orderedHomeLinks.map(({ kind, label, icon: Icon, showUnread }) => (
         <NavLink
           key={kind}
@@ -252,6 +280,18 @@ export function Sidebar({
 
       <Divider my="xs" c="dimmed" flex="none" />
 
+      <Text size="xs" c="dimmed" tt="uppercase" px={4}>
+        Rules
+      </Text>
+      <NavLink
+        component={Link}
+        href="/rules"
+        label="Manage rules"
+        leftSection={<LuListFilter size={15} />}
+        active={location.startsWith("/rules")}
+        onClick={onNavigate}
+      />
+      <Divider my="xs" />
       {/* Folders get their own section; the heading (and section) disappears
           entirely when the user has none. */}
       {visibleFolders.length > 0 && (

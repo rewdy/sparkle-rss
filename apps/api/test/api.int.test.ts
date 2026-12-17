@@ -27,7 +27,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("api v1 http surface", () => {
     if (!testDbUrl) throw new Error("TEST_DATABASE_URL required");
     pool = createLocalPool({ connectionString: testDbUrl });
     db = drizzle(pool, { schema });
-    await db.execute(sql`DROP TABLE IF EXISTS read_later_items, user_media, media_objects, user_entries,
+    await db.execute(sql`DROP TABLE IF EXISTS inbox_rules, read_later_items, user_media, media_objects, user_entries,
       subscriptions, feeds, categories, api_tokens, user_settings, users CASCADE`);
     await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
@@ -78,6 +78,118 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("api v1 http surface", () => {
   it("exposes an open ping", async () => {
     const res = await app.request("/api/v1/ping");
     expect(res.status).toBe(200);
+  });
+
+  it("owns rules and previews drafts while keeping Inbox opt-out and bulk reads scoped", async () => {
+    const draft = {
+      name: "Exclude zero",
+      enabled: true,
+      definition: {
+        version: 1,
+        scope: { type: "feeds", ids: [String(feedId)] },
+        mode: "all",
+        conditions: [
+          {
+            field: "title",
+            operator: "contains",
+            match: "phrase",
+            value: "Entry 0",
+          },
+        ],
+      },
+    };
+    const request = (
+      path: string,
+      method = "GET",
+      body?: unknown,
+      headers = H,
+    ) =>
+      app.request(`/api/v1${path}`, {
+        method,
+        headers: { ...headers, "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const preview = await request("/rules/preview", "POST", draft);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({ total: 1 });
+    expect(await (await request("/rules")).json()).toEqual({ rules: [] });
+    const created = await request("/rules", "POST", draft);
+    expect(created.status).toBe(201);
+    const { rule } = (await created.json()) as { rule: { id: string } };
+    expect(
+      (
+        (await (await request("/entries?stream=inbox")).json()) as {
+          items: unknown[];
+        }
+      ).items,
+    ).toHaveLength(2);
+    expect(
+      (
+        (await (await request("/entries?stream=all")).json()) as {
+          items: unknown[];
+        }
+      ).items,
+    ).toHaveLength(3);
+    expect(await (await request("/inbox/unread-count")).json()).toEqual({
+      unread: 2,
+    });
+    const foreign = { "X-Dev-User": `foreign-${randomUUID()}` };
+    expect(
+      (await request(`/rules/${rule.id}`, "PUT", draft, foreign)).status,
+    ).toBe(404);
+    expect(
+      (await request(`/rules/${rule.id}`, "DELETE", undefined, foreign)).status,
+    ).toBe(404);
+    expect(
+      await (await request("/rules", "GET", undefined, foreign)).json(),
+    ).toEqual({ rules: [] });
+    expect(
+      (await request(`/rules/${rule.id}`, "PUT", { ...draft, name: "" }))
+        .status,
+    ).toBe(400);
+    expect((await request("/entries?stream=inbox&cursor=broken")).status).toBe(
+      400,
+    );
+    expect(
+      (
+        await request("/rules", "POST", {
+          ...draft,
+          definition: { ...draft.definition, conditions: [] },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      await (
+        await request("/entries/mark-all-read", "POST", { stream: "inbox" })
+      ).json(),
+    ).toEqual({ updated: 2 });
+    expect(
+      (
+        (await (await request("/entries?stream=all&filter=unread")).json()) as {
+          items: unknown[];
+        }
+      ).items,
+    ).toHaveLength(1);
+    expect(
+      (await request(`/rules/${rule.id}`, "PUT", { ...draft, enabled: false }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        (await (await request("/entries?stream=inbox")).json()) as {
+          items: unknown[];
+        }
+      ).items,
+    ).toHaveLength(3);
+    expect((await request(`/rules/${rule.id}`, "DELETE")).status).toBe(204);
+    // Restore shared fixture flags and remove only the additional identity.
+    await db
+      .update(schema.userEntries)
+      .set({ isRead: false, readAt: null })
+      .where(inArray(schema.userEntries.id, entryIds));
+    await db
+      .delete(schema.users)
+      .where(eq(schema.users.cognitoSub, foreign["X-Dev-User"]));
   });
 
   it("provisions and returns the caller identity", async () => {

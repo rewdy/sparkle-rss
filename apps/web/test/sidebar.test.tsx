@@ -33,6 +33,8 @@ const SUB = (
 
 vi.mock("../src/lib/api", () => ({
   api: {
+    rules: { list: vi.fn(async () => ({ rules: [] })) },
+    inboxCount: vi.fn(async () => ({ unread: 1 })),
     folders: {
       list: vi.fn(async () => ({
         folders: [{ id: "c1", name: "Tech", feedCount: 1, unreadCount: 1 }],
@@ -104,6 +106,38 @@ describe("Sidebar unread-only filter", () => {
 });
 
 describe("Sidebar sections", () => {
+  it("shows Rules without configuration and Inbox once a disabled rule exists", async () => {
+    vi.mocked(api.rules.list).mockResolvedValueOnce({
+      rules: [
+        {
+          id: "r",
+          name: "Disabled",
+          enabled: false,
+          unavailableTargets: [],
+          definition: {
+            version: 1,
+            scope: { type: "all" },
+            mode: "all",
+            conditions: [{ field: "images", operator: "has-none" }],
+          },
+        },
+      ],
+    });
+    render(
+      <Providers>
+        <Sidebar />
+      </Providers>,
+    );
+    expect(await screen.findByRole("link", { name: /^Inbox/ })).toHaveAttribute(
+      "href",
+      "/inbox",
+    );
+    expect(screen.getByRole("link", { name: "Manage rules" })).toHaveAttribute(
+      "href",
+      "/rules",
+    );
+  });
+
   it("renders Streams and Feeds headings with the add menu at the top", async () => {
     render(
       <Providers>
@@ -151,7 +185,7 @@ describe("Sidebar sections", () => {
     );
     expect(await screen.findByText("Tech")).toBeInTheDocument();
     // streams | folders | feeds | footer
-    expect(container.querySelectorAll(".mantine-Divider-root")).toHaveLength(3);
+    expect(container.querySelectorAll(".mantine-Divider-root")).toHaveLength(4);
   });
 
   it("does not double the divider when the Folders section is absent", async () => {
@@ -163,7 +197,7 @@ describe("Sidebar sections", () => {
     );
     expect(await screen.findByText("Read Feed")).toBeInTheDocument();
     // streams | feeds | footer — no empty folders band, so no extra rule
-    expect(container.querySelectorAll(".mantine-Divider-root")).toHaveLength(2);
+    expect(container.querySelectorAll(".mantine-Divider-root")).toHaveLength(3);
   });
 
   it("shows the read later stream with its unread count", async () => {

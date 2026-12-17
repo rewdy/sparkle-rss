@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { api } from "./api";
 import { qk } from "./keys";
+import { invalidateInbox } from "./rules";
 import type {
   ContentProjection,
   Entry,
@@ -75,6 +76,7 @@ function useReadStateMutation(readLater: boolean) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["saved"] });
       void qc.invalidateQueries({ queryKey: qk.unreadCounts });
+      void qc.invalidateQueries({ queryKey: qk.inboxCount });
       if (readLater) void qc.invalidateQueries({ queryKey: readLaterKey });
     },
   });
@@ -178,6 +180,7 @@ export function useMarkAllRead(stream: EntryStreamDescriptor) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["entries"] });
       void qc.invalidateQueries({ queryKey: qk.unreadCounts });
+      void qc.invalidateQueries({ queryKey: qk.inboxCount });
     },
   });
 }
@@ -277,8 +280,11 @@ export function useSubscriptionEdit() {
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: qk.subscriptions });
+      void qc.invalidateQueries({ queryKey: qk.rules });
+      void invalidateInbox(qc);
       void qc.invalidateQueries({ queryKey: qk.folders });
       void qc.invalidateQueries({ queryKey: qk.unreadCounts });
+      void qc.invalidateQueries({ queryKey: qk.inboxCount });
     },
   });
 }
@@ -301,6 +307,8 @@ export function useFolderRename() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: qk.folders });
       void qc.invalidateQueries({ queryKey: qk.subscriptions });
+      void qc.invalidateQueries({ queryKey: qk.rules });
+      void invalidateInbox(qc);
     },
   });
 }
@@ -312,7 +320,10 @@ export function useFolderRemove() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: qk.folders });
       void qc.invalidateQueries({ queryKey: qk.subscriptions });
+      void qc.invalidateQueries({ queryKey: qk.rules });
+      void invalidateInbox(qc);
       void qc.invalidateQueries({ queryKey: qk.unreadCounts });
+      void qc.invalidateQueries({ queryKey: qk.inboxCount });
     },
   });
 }
@@ -332,8 +343,11 @@ export function useSubscribe() {
       api.subscriptions.subscribe(url, { folderId: folderId ?? null, title }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: qk.subscriptions });
+      void qc.invalidateQueries({ queryKey: qk.rules });
+      void invalidateInbox(qc);
       void qc.invalidateQueries({ queryKey: qk.folders });
       void qc.invalidateQueries({ queryKey: qk.unreadCounts });
+      void qc.invalidateQueries({ queryKey: qk.inboxCount });
     },
   });
 }
@@ -344,8 +358,11 @@ export function useUnsubscribe() {
     mutationFn: (feedId: string) => api.subscriptions.unsubscribe(feedId),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: qk.subscriptions });
+      void qc.invalidateQueries({ queryKey: qk.rules });
+      void invalidateInbox(qc);
       void qc.invalidateQueries({ queryKey: qk.folders });
       void qc.invalidateQueries({ queryKey: qk.unreadCounts });
+      void qc.invalidateQueries({ queryKey: qk.inboxCount });
       void qc.invalidateQueries({ queryKey: ["entries"] });
     },
   });

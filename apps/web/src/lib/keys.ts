@@ -6,6 +6,8 @@ export const qk = {
   subscriptions: ["subscriptions"] as const,
   unreadCounts: ["unread-counts"] as const,
   settings: ["settings"] as const,
+  rules: ["rules"] as const,
+  inboxCount: ["inbox-count"] as const,
   tokens: ["api-tokens"] as const,
   entries: (
     stream: StreamDescriptor,
@@ -40,6 +42,8 @@ export function localMidnightIso(now: Date = new Date()): string {
 /** Distinct per kind so 'today'/'unread' never share cache with 'all'. */
 export function streamKey(d: StreamDescriptor): string {
   switch (d.kind) {
+    case "inbox":
+      return "inbox";
     case "feed":
       return `feed:${d.id}`;
     case "folder":
@@ -59,6 +63,8 @@ export function streamKey(d: StreamDescriptor): string {
 
 export function streamPath(d: StreamDescriptor): string {
   switch (d.kind) {
+    case "inbox":
+      return "/inbox";
     case "all":
       return "/all";
     case "starred":
@@ -130,6 +136,7 @@ export function parseRoute(pathname: string): RouteInfo | null {
   const suffix = ENTRY_SUFFIX.exec(pathname);
   const base = suffix ? pathname.slice(0, -suffix[0].length) : pathname;
   const entryId = suffix?.[1] ?? null;
+  if (base === "/inbox") return { stream: { kind: "inbox" }, entryId };
   if (base === "/all") return { stream: { kind: "all" }, entryId };
   if (base === "/starred") return { stream: { kind: "starred" }, entryId };
   if (base === "/read-later") return { stream: { kind: "readLater" }, entryId };

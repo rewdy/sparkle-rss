@@ -148,6 +148,29 @@ function mount(
 }
 
 describe("Cards reader navigation", () => {
+  it("loads the next Inbox page and returns without a channel-end screen", async () => {
+    window.history.replaceState(null, "", "/inbox?sort=asc");
+    requests.list.mockImplementation(async (_stream, options) =>
+      options.cursor
+        ? { items: entries.slice(1), nextCursor: null }
+        : { items: entries.slice(0, 1), nextCursor: "next" },
+    );
+    mount();
+    fireEvent.click(await screen.findByText("Card 1"));
+    fireEvent.keyDown(window, { key: "j" });
+    expect(await screen.findByText("Reading 2")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "j" });
+    expect(await screen.findByText("Reading 3")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "j" });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("idle"),
+    );
+    expect(window.location.pathname).toBe("/inbox/e/3");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
+    expect(window.location.search).toBe("?sort=asc");
+  });
+
   it.each([true, false])(
     "opens the existing route with mark-on-open %s",
     async (enabled) => {

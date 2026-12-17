@@ -40,7 +40,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("saved image web API", () => {
     });
     const db = drizzle(pool, { schema });
     await db.execute(
-      sql`DROP TABLE IF EXISTS read_later_items,user_media,media_objects,user_entries,subscriptions,feeds,categories,api_tokens,user_settings,users CASCADE`,
+      sql`DROP TABLE IF EXISTS inbox_rules, read_later_items,user_media,media_objects,user_entries,subscriptions,feeds,categories,api_tokens,user_settings,users CASCADE`,
     );
     await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");

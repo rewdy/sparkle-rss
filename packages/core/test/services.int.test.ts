@@ -57,7 +57,7 @@ describe.skipIf(!databaseUrl)("core services (docker Postgres)", () => {
     if (!databaseUrl) throw new Error("unreachable");
     pool = createLocalPool({ connectionString: databaseUrl });
     db = drizzle(pool, { schema });
-    await db.execute(sql`DROP TABLE IF EXISTS read_later_items, user_media, media_objects, user_entries,
+    await db.execute(sql`DROP TABLE IF EXISTS inbox_rules, read_later_items, user_media, media_objects, user_entries,
       subscriptions, feeds, categories, api_tokens, user_settings, users CASCADE`);
     await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");

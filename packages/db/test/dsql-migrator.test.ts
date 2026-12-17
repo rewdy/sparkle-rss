@@ -9,6 +9,22 @@ const statements = readFileSync(
   new URL("../drizzle/0005_dry_violations.sql", import.meta.url),
   "utf8",
 ).split("--> statement-breakpoint");
+it("keeps Inbox rule DDL additive and rewrites only its index for DSQL", () => {
+  const ddl = readFileSync(
+    new URL("../drizzle/0008_marvelous_joystick.sql", import.meta.url),
+    "utf8",
+  ).split("--> statement-breakpoint");
+  expect(ddl).toHaveLength(2);
+  expect(toDsqlStatements(ddl[0] ?? "")[0]).toContain(
+    'CREATE TABLE "inbox_rules"',
+  );
+  expect(toDsqlStatements(ddl[1] ?? "")[0]).toContain(
+    'CREATE INDEX ASYNC "inbox_rules_user_idx"',
+  );
+  expect(ddl.join(" ")).not.toMatch(
+    /FOREIGN KEY|ALTER TABLE|\bserial\b|\bDESC\b/,
+  );
+});
 beforeEach(() => {
   vi.mocked(readMigrationFiles).mockReturnValue([
     { sql: statements, hash: "original-0005-hash", folderMillis: 1, bps: true },

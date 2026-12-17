@@ -490,3 +490,62 @@ Reader navigation history correlation IDs use `crypto.getRandomValues`, which is
 available on HTTP LAN development origins. They do not require the secure-context-only
 `crypto.randomUUID` API; otherwise article clicks throw before route navigation when
 opening the dev server from another device over plain HTTP.
+
+## Inbox and rules
+
+Inbox (`/inbox`, `/inbox/e/:id`) is an opt-out feed stream: all subscribed articles
+appear unless an enabled user-owned rule excludes them. All, Unread, Today, feeds,
+folders, Saved, Read Later, and native-client views preserve their membership and
+unread totals. Inbox has its own unread count, List/Cards, read filter, sorting,
+keyset pagination, deep links, and reader return behavior. Reader Next/j loads
+remaining pages; at true exhaustion it stays on the last article rather than
+showing the Today/Unread/All channel-end screen. Inbox is not a home-view option.
+
+Streams shows Inbox once any rule exists, including disabled rules. A direct
+Inbox URL works without rules. A separate Rules sidebar section always offers
+Manage rules; `/rules` lists named rules with enable, edit, and confirmed delete.
+`/rules/new` and `/rules/:id` edit scope, all/any conditions, and the explicit
+Exclude from Inbox action. Feed-entry reader actions offer Filter articles like
+this… with feed scope prefilled and optional title/author suggestions. Opening a
+draft never saves it. Standalone saved URLs and images do not offer this action.
+
+The editor supports title/body words or phrases, original feed word count,
+author, article URL/domain, body image presence, and stored thumbnail presence.
+Text ignores capitalization. Missing thumbnail is not proof of missing body
+images. Preview is explicitly requested against the unsaved draft, counts all
+matching stored articles including read articles, ignores other rules, and shows
+up to 20 newest matches. Edits hide stale preview results; request cancellation
+and draft-specific query keys prevent late results from replacing the current
+preview. Validation/save errors preserve the draft. Stream controls and bulk-read
+shortcuts are unavailable on non-stream management pages.
+
+First-party endpoints (existing JSON error conventions and account auth):
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/v1/rules` | Owned rules including unavailable target IDs |
+| `POST /api/v1/rules` | Validate and create a rule; returns `{rule}` with 201 |
+| `PUT /api/v1/rules/:id` | Replace an owned rule including enabled state |
+| `DELETE /api/v1/rules/:id` | Delete owned rule; 204, foreign/missing IDs 404 |
+| `POST /api/v1/rules/preview` | Validate draft; exact `{total,items}` without writes |
+| `GET /api/v1/entries?stream=inbox` | Existing list parameters and response shape |
+| `GET /api/v1/inbox/unread-count` | Included unread `{unread}` |
+| `POST /api/v1/entries/mark-all-read` | `stream: inbox` updates only included entries within the bound |
+
+React Query owns rules, previews, entries, and count; unsaved drafts remain local
+component state. Rule edits reset Inbox's entire cursor chain and invalidate its
+count. Read/bulk-read updates refresh counts; subscription changes also reset
+Inbox and refresh unavailable-target warnings. Ordinary refresh/window-focus
+refetch picks up ingest thumbnails and changes from other devices. Optimistic
+article read/star state is preserved in detail caches. Errors are visible with
+retry, never treated as empty results. Bulk writes are user-scoped and batched;
+a failed operation may have completed earlier batches, and retry is idempotent
+under the then-current rules. Requests capture rules and subscription scopes;
+concurrent rule changes take effect on subsequent requests. Live cursor browsing
+is not a snapshot across rule edits.
+
+Rules remain entirely absent from `/api/greader.php`. Query-time evaluation scans
+bounded database batches until a visible page plus lookahead or true exhaustion;
+preview/count may scan all owned entries. It avoids per-entry database queries and
+needs no historical backfill. This trades scan cost for immediate retroactivity;
+large-account latency is a release check, not a reason to silently truncate totals.

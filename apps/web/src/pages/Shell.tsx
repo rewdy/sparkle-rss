@@ -83,12 +83,18 @@ const SubscribePage = lazy(() =>
   })),
 );
 
+const RulesPage = lazy(() =>
+  import("./Rules").then((m) => ({ default: m.RulesPage })),
+);
+
 function streamTitle(
   d: StreamDescriptor,
   subs: Array<{ feedId: string; displayTitle: string }>,
   folders: Array<{ id: string; name: string }>,
 ): string {
   switch (d.kind) {
+    case "inbox":
+      return "Inbox";
     case "all":
       return "All items";
     case "starred":
@@ -366,7 +372,7 @@ export function Shell(): ReactElement {
         delta !== 1 ||
         !routeEntryId ||
         idx < 0 ||
-        !["all", "unread", "today"].includes(descriptor.kind)
+        !["all", "unread", "today", "inbox"].includes(descriptor.kind)
       )
         return;
 
@@ -391,7 +397,11 @@ export function Shell(): ReactElement {
             return;
           }
           if (pages.at(-1)?.nextCursor == null) {
-            if (anchor >= 0 && !pageResult.isError) {
+            if (
+              anchor >= 0 &&
+              !pageResult.isError &&
+              descriptor.kind !== "inbox"
+            ) {
               readerNav.open(
                 `${streamPath(descriptor)}/e/${routeEntryId}/end${viewSearch(filter, sort)}`,
               );
@@ -440,7 +450,8 @@ export function Shell(): ReactElement {
 
       if (e.shiftKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
-        const target = descriptor ?? { kind: "all" as const };
+        if (!descriptor) return;
+        const target = descriptor;
         // 'today' would mark ALL of today's API stream read — skip it, and
         // read later is not an entry stream at all.
         if (
@@ -451,7 +462,14 @@ export function Shell(): ReactElement {
           endAfterId
         )
           return;
-        void api.entries.markAllRead(target).catch(() => undefined);
+        void api.entries
+          .markAllRead(target)
+          .then(() => {
+            void queryClient.invalidateQueries({ queryKey: ["entries"] });
+            void queryClient.invalidateQueries({ queryKey: qk.unreadCounts });
+            void queryClient.invalidateQueries({ queryKey: qk.inboxCount });
+          })
+          .catch(() => undefined);
         return;
       }
       switch (e.key) {
@@ -514,6 +532,7 @@ export function Shell(): ReactElement {
       toggleStar,
       toggleReadLater,
       removeReadLater,
+      queryClient,
     ],
   );
 
@@ -538,6 +557,7 @@ export function Shell(): ReactElement {
       </Suspense>
     );
   }
+  const isRules = location === "/rules" || location.startsWith("/rules/");
   const isSettings = location.startsWith("/settings");
   const isSaveArticle = location.startsWith("/read-later/new");
   // The bookmarklet opens the save form in its own popup window. Same route and
@@ -547,17 +567,19 @@ export function Shell(): ReactElement {
     isSaveArticle &&
     (new URLSearchParams(search).get("popup") === "1" ||
       Boolean(window.opener));
-  const pageTitle = isSettings
-    ? `Settings · ${APP_NAME}`
-    : isSaveArticle
-      ? `Save to read later · ${APP_NAME}`
-      : descriptor
-        ? `${streamTitle(
-            descriptor,
-            subsQ.data?.subscriptions ?? [],
-            foldersQ.data?.folders ?? [],
-          )} · ${APP_NAME}`
-        : APP_NAME;
+  const pageTitle = isRules
+    ? `Rules · ${APP_NAME}`
+    : isSettings
+      ? `Settings · ${APP_NAME}`
+      : isSaveArticle
+        ? `Save to read later · ${APP_NAME}`
+        : descriptor
+          ? `${streamTitle(
+              descriptor,
+              subsQ.data?.subscriptions ?? [],
+              foldersQ.data?.folders ?? [],
+            )} · ${APP_NAME}`
+          : APP_NAME;
 
   if (isSaveArticlePopup) {
     return (
@@ -588,18 +610,21 @@ export function Shell(): ReactElement {
       <AppShell.Header data-app-header="true">
         <Topbar
           stream={descriptor ?? { kind: "all" }}
+          streamControls={descriptor !== null}
           title={
-            isSettings
-              ? "Settings"
-              : isSaveArticle
-                ? "read later"
-                : descriptor
-                  ? streamTitle(
-                      descriptor,
-                      subsQ.data?.subscriptions ?? [],
-                      foldersQ.data?.folders ?? [],
-                    )
-                  : ""
+            isRules
+              ? "Rules"
+              : isSettings
+                ? "Settings"
+                : isSaveArticle
+                  ? "read later"
+                  : descriptor
+                    ? streamTitle(
+                        descriptor,
+                        subsQ.data?.subscriptions ?? [],
+                        foldersQ.data?.folders ?? [],
+                      )
+                    : ""
           }
           filter={filter}
           onFilterChange={onFilterChange}
@@ -625,7 +650,11 @@ export function Shell(): ReactElement {
             }
           />
         )}
-        {isSettings ? (
+        {isRules ? (
+          <Suspense fallback={<Loader />}>
+            <RulesPage key={location} />
+          </Suspense>
+        ) : isSettings ? (
           <Suspense
             fallback={
               <Center mih="100%">

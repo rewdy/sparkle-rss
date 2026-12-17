@@ -4,6 +4,7 @@ import {
   createArticleContentService,
   createEntriesService,
   createFoldersService,
+  createInboxService,
   createIngestService,
   createMediaService,
   createOpmlService,
@@ -21,6 +22,7 @@ import { requestRefreshSafe } from "./refresh";
 import { createS3Client } from "./s3";
 
 export interface Services {
+  inbox: ReturnType<typeof createInboxService>;
   articleContent: ReturnType<typeof createArticleContentService>;
   users: ReturnType<typeof createUsersService>;
   folders: ReturnType<typeof createFoldersService>;
@@ -96,6 +98,7 @@ function createServices(db: NodePgDatabase<typeof schema>): Services {
   });
   const savedImages = createSavedImagesService({ db, media });
   return {
+    inbox: createInboxService(deps),
     articleContent: createArticleContentService(deps),
     users: createUsersService(deps),
     folders: createFoldersService(deps),

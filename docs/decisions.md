@@ -1212,3 +1212,37 @@ width cap and automatic height handle both publisher dimensions and dimensions
 available after metadata loads, including in previously stored HTML. Chromium
 fixtures at 320px and 1440px confirmed that the scoped rule resolves the overflow
 with the existing ScrollArea configuration.
+
+
+## 2026-12-17 — Personal Inbox rules
+
+- Add user-owned exclusion rules and a first-party Inbox that includes every
+  subscribed article unless an enabled rule matches. Complete streams, Google
+  Reader membership/totals, read/star state, Saved, and Read Later are unchanged.
+- Scope rules to all feeds, selected feeds, or current folder membership; combine
+  flat conditions with all/any. No ordering, include overrides, or automatic state
+  actions. Match original feed text/word count even when fetched full content is
+  available. Distinguish body image markup from stored splash presence.
+- Evaluate on query rather than materializing flags at ingest, preserving immediate
+  historical behavior without backfill. Shared TypeScript matching avoids DSQL
+  extensions and SQL/text-normalization drift. Scans use bounded keyset batches,
+  complete visible pages, exact counts/preview, and owned included-ID bulk reads.
+  A failed bulk read can leave completed batches; retries are idempotent under the
+  current rule snapshot. Missing scope targets remain inert and visible to owners.
+- Store versioned definitions in additive inbox_rules migration 0008. Index rewrite
+  is tested for ASYNC; fresh/repeat Postgres migrations pass. No live DSQL claim is
+  made: deploy through migration-before-Lambda CI, retaining table/data on rollback.
+- Validation: 579 tests across 55 files, including Google Reader conformance,
+  pass. Lint, workspace types, web/Lambda builds, and strict OpenSpec validation
+  pass. Chromium tested article-started drafts, preview/save/exclusion/reload,
+  Escape return, disable/edit/delete, second-account isolation, and 320px layouts
+  in light/dark without horizontal overflow or page errors. The seed database was
+  isolated from development and production.
+- Performance fixture: 3,000 owned entries, no rules versus one rule excluding
+  2,970 entries. No-rule list/preview/count/mark-read: 3/92/41/94 ms and
+  7/32/35/50 queries; enabled-rule equivalents: 125/159/155/179 ms and
+  35/32/35/36 queries. These are local Postgres numbers, not production DSQL
+  latency. Both are below the 29-second deployed API limit; account growth and
+  cloud round-trip costs remain the principal scan trade-off.
+- Implementation is ready for a review PR; no production apply/deployment in this
+  session. Existing home choices and specialized channel-end coverage stay as-is.

@@ -1,4 +1,4 @@
-import { Box, Text } from "@mantine/core";
+import { Alert, Box, Button, Text } from "@mantine/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -126,26 +126,41 @@ export function StreamInner({
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
     >
-      {presentation === "cards" ? (
-        <CardsView
-          entries={entries}
-          loading={query.isPending}
-          activeId={activeEntryId ?? lastActiveId.current}
-          onSelect={selectEntry}
-          scrollRef={scrollRef}
-          visible={!hidden}
-        />
-      ) : (
-        <EntryList
-          entries={entries}
-          loading={query.isPending}
-          activeId={activeEntryId}
-          onSelect={selectEntry}
-          scrollRef={scrollRef}
-        />
+      {query.isError && (
+        <Alert color="red">
+          Couldn’t load articles.{" "}
+          <Button
+            onClick={() =>
+              void (query.isFetchNextPageError
+                ? query.fetchNextPage()
+                : query.refetch())
+            }
+          >
+            Retry
+          </Button>
+        </Alert>
       )}
+      {(!query.isError || entries.length > 0) &&
+        (presentation === "cards" ? (
+          <CardsView
+            entries={entries}
+            loading={query.isPending}
+            activeId={activeEntryId ?? lastActiveId.current}
+            onSelect={selectEntry}
+            scrollRef={scrollRef}
+            visible={!hidden}
+          />
+        ) : (
+          <EntryList
+            entries={entries}
+            loading={query.isPending}
+            activeId={activeEntryId}
+            onSelect={selectEntry}
+            scrollRef={scrollRef}
+          />
+        ))}
       <div ref={sentinelRef} style={{ height: 1 }} />
-      {!query.hasNextPage && entries.length > 0 && (
+      {!query.isError && !query.hasNextPage && entries.length > 0 && (
         <Text ta="center" c="dimmed" size="xs" py="md" ff="monospace">
           ∎ end of stream
         </Text>
