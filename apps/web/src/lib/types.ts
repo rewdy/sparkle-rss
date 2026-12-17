@@ -129,6 +129,7 @@ export interface Me {
 }
 
 export type StreamDescriptor =
+  | { kind: "inbox" }
   | { kind: "all" }
   | { kind: "starred" }
   | { kind: "readLater" }
@@ -150,6 +151,8 @@ export function isEntryStream(d: StreamDescriptor): d is EntryStreamDescriptor {
 /** 'today' and 'unread' are the API stream 'all' plus extra query params. */
 export function streamParam(d: EntryStreamDescriptor): string {
   switch (d.kind) {
+    case "inbox":
+      return "inbox";
     case "all":
       return "all";
     case "today":

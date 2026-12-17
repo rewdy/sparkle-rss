@@ -29,6 +29,7 @@ import {
 
 export function Topbar({
   stream,
+  streamControls = true,
   title,
   filter,
   onFilterChange,
@@ -38,6 +39,7 @@ export function Topbar({
   onPresentationChange,
 }: {
   stream: StreamDescriptor;
+  streamControls?: boolean;
   title: string;
   filter: "all" | "unread";
   onFilterChange: (f: "all" | "unread") => void;
@@ -49,7 +51,7 @@ export function Topbar({
   const qc = useQueryClient();
   // Read later is a queue of saved items, not a subscription stream: the
   // unread filter and mark-all-read controls do not apply to it.
-  const entryStream = isEntryStream(stream) ? stream : null;
+  const entryStream = streamControls && isEntryStream(stream) ? stream : null;
   // Hooks cannot be conditional; the fallback is never acted on because the
   // mark-all-read button is hidden for read later.
   const markAll = useMarkAllRead(entryStream ?? { kind: "all" });
@@ -107,7 +109,7 @@ export function Topbar({
       </Group>
 
       <Group gap="xs" wrap="nowrap">
-        {stream.kind !== "starred" && (
+        {streamControls && stream.kind !== "starred" && (
           <SegmentedControl
             size="xs"
             value={presentation}

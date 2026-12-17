@@ -21,6 +21,7 @@ import {
   LuExternalLink,
   LuTrash2,
 } from "react-icons/lu";
+import { Link } from "wouter";
 import { useArticleContent } from "../lib/article-content";
 import { useSubscriptionMap } from "../lib/feed-titles";
 import {
@@ -324,6 +325,16 @@ export function ReaderPane({
             >
               {nextStatus === "error" ? "Retry next (j)" : "↓ next (j)"}
             </Button>
+            {!isSavedUrl && (
+              <Button
+                component={Link}
+                href={`/rules/new?${new URLSearchParams({ feed: entry.feedId, title: entry.title, author: entry.author })}`}
+                variant="subtle"
+                size="compact-sm"
+              >
+                Filter articles like this…
+              </Button>
+            )}
             <Divider orientation="vertical" c="dimmed" />
             {readLater ? (
               <Tooltip label="remove from read later (l)">

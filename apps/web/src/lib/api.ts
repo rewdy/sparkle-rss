@@ -1,3 +1,7 @@
+import type {
+  RuleDto,
+  RuleInput,
+} from "../../../../packages/core/src/rules/types";
 import {
   accessToken,
   devAuthBypassed,
@@ -83,6 +87,30 @@ function raw(path: string, init?: RequestInit): Promise<Response> {
 }
 
 export const api = {
+  rules: {
+    list: (): Promise<{ rules: RuleDto[] }> => request("/api/v1/rules"),
+    save: (input: RuleInput, id?: string): Promise<{ rule: RuleDto }> =>
+      request(id ? `/api/v1/rules/${id}` : "/api/v1/rules", {
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify(input),
+      }),
+    remove: (id: string): Promise<void> =>
+      raw(`/api/v1/rules/${id}`, { method: "DELETE" }).then(assertNoContent),
+    preview: (
+      input: RuleInput,
+      signal?: AbortSignal,
+    ): Promise<{
+      total: number;
+      items: Array<{ id: string; title: string; feedId: string }>;
+    }> =>
+      request("/api/v1/rules/preview", {
+        method: "POST",
+        body: JSON.stringify(input),
+        signal,
+      }),
+  },
+  inboxCount: (): Promise<{ unread: number }> =>
+    request("/api/v1/inbox/unread-count"),
   articleContent: {
     fetch: async (
       id: string,

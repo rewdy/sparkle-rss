@@ -253,3 +253,41 @@ or budget writes. Extracted HTML remains stored for reuse after re-enabling.
 Missing subscriptions fail closed. Google Reader mappings remain unchanged.
 The DSQL runner verifies duplicate nullable boolean additions as catalog type `bool`
 so an interrupted 0007 default assignment can resume safely.
+
+## Inbox rules
+
+`inbox_rules` stores `id` (application UUID), `user_id`, `name`, `enabled`,
+`definition` (versioned JSONB), and UTC `created_at`/`updated_at`. The user index
+supports account-local management. Definitions contain a scope (`all`, selected
+feed IDs, or selected folder IDs), `all`/`any` mode, and nonempty typed conditions.
+The only action is exclusion from the web Inbox; no article flags are materialized.
+
+Matching derives from retained original feed HTML, never `full_content_html`.
+Readable text decodes entities, separates blocks, ignores script/style/template
+content, normalizes NFC and whitespace, and ignores capitalization. Word matching
+and counts use Unicode word segmentation with fixed `en` locale; phrase matching
+uses contiguous normalized text. Less/greater word counts are strict; between is
+inclusive. Author is trimmed text, with blank meaning missing. Domain conditions
+compare exact parsed hostnames; malformed or non-HTTP(S) URLs match no URL
+condition, including negative ones. Feed-body image presence means a usable
+HTTP(S) `img src`, resolving relative paths against the article URL. It is separate
+from the user-owned stored article-splash association and requires no image fetch.
+
+Rules are evaluated when queried for historical and new entries. Current folder
+membership controls folder scope. Deleted targets remain in definitions as inert
+references, with UI warnings; previously selected missing targets can be retained
+while toggling/editing but new unavailable targets are rejected. Shared feeds and
+other users' rules cannot be mutated through these references.
+
+Validation bounds: 100 rules per account at creation, 20 conditions per rule,
+100 scope targets, 100 characters per name, 500 characters per text operand, and
+50 segmented word operands per condition. The creation limit is an application
+check rather than a database constraint. Rule changes do not change read/star
+state, Saved/Read Later membership, complete-stream totals, or Google Reader.
+
+Migration 0008 is additive CREATE TABLE plus CREATE INDEX (rewritten to ASYNC on
+DSQL), with no foreign keys, extensions, descending/partial indexes, or ALTER
+column constraints. Fresh and repeat Postgres migration and DSQL rewrite tests
+cover it; those tests do not establish live DSQL engine execution. Deploy through
+the existing migration-before-Lambda pipeline. Application rollback retains the
+new table/data; never drop/recreate these DSQL names. No entry backfill is needed.

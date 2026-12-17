@@ -13,6 +13,24 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+export const inboxRules = pgTable(
+  "inbox_rules",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id").notNull(),
+    name: text("name").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    definition: jsonb("definition").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("inbox_rules_user_idx").on(t.userId)],
+);
+
 // Aurora DSQL does not support FOREIGN KEY constraints (see docs/03-data-model.md):
 // columns below are logically related but declared without .references().
 // Referential integrity and cascade behavior live in packages/core repositories.

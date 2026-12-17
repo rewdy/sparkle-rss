@@ -95,23 +95,26 @@ async function withReadLaterFlags<T extends { id: string }>(
   }));
 }
 
-const streamSchema = z.string().transform((value): StreamSelector => {
-  if (value === "all" || value === "") return { type: "all" };
-  if (value === "starred") return { type: "starred" };
-  if (value.startsWith("feed:")) {
-    const feedId = Number(value.slice(5));
-    if (!Number.isInteger(feedId) || feedId <= 0)
-      throw new AppError(400, "invalid feed stream");
-    return { type: "feed", feedId };
-  }
-  if (value.startsWith("folder:")) {
-    const categoryId = Number(value.slice(7));
-    if (!Number.isInteger(categoryId) || categoryId <= 0)
-      throw new AppError(400, "invalid folder stream");
-    return { type: "folder", categoryId };
-  }
-  throw new AppError(400, `unknown stream: ${value}`);
-});
+const streamSchema = z
+  .string()
+  .transform((value): StreamSelector | { type: "inbox" } => {
+    if (value === "inbox") return { type: "inbox" };
+    if (value === "all" || value === "") return { type: "all" };
+    if (value === "starred") return { type: "starred" };
+    if (value.startsWith("feed:")) {
+      const feedId = Number(value.slice(5));
+      if (!Number.isInteger(feedId) || feedId <= 0)
+        throw new AppError(400, "invalid feed stream");
+      return { type: "feed", feedId };
+    }
+    if (value.startsWith("folder:")) {
+      const categoryId = Number(value.slice(7));
+      if (!Number.isInteger(categoryId) || categoryId <= 0)
+        throw new AppError(400, "invalid folder stream");
+      return { type: "folder", categoryId };
+    }
+    throw new AppError(400, `unknown stream: ${value}`);
+  });
 
 const idArray = z.array(z.number().int().positive()).max(1000);
 
@@ -135,6 +138,59 @@ export function createWebApiApp(): Hono<Env> {
   }
 
   app.get("/ping", (c) => c.json({ ok: true, ts: Date.now() }));
+
+  app.get("/rules", async (c) => {
+    const s = await getServices();
+    return c.json({ rules: await s.inbox.listRules(await userIdOf(s, c)) });
+  });
+  app.post("/rules/preview", async (c) => {
+    const s = await getServices();
+    return c.json(
+      await s.inbox.preview(
+        await userIdOf(s, c),
+        await c.req.json().catch(() => {
+          throw new AppError(400, "Invalid rule JSON");
+        }),
+      ),
+    );
+  });
+  app.post("/rules", async (c) => {
+    const s = await getServices();
+    return c.json(
+      {
+        rule: await s.inbox.saveRule(
+          await userIdOf(s, c),
+          await c.req.json().catch(() => {
+            throw new AppError(400, "Invalid rule JSON");
+          }),
+        ),
+      },
+      201,
+    );
+  });
+  app.put("/rules/:id", async (c) => {
+    const id = z.string().uuid().parse(c.req.param("id"));
+    const s = await getServices();
+    return c.json({
+      rule: await s.inbox.saveRule(
+        await userIdOf(s, c),
+        await c.req.json().catch(() => {
+          throw new AppError(400, "Invalid rule JSON");
+        }),
+        id,
+      ),
+    });
+  });
+  app.delete("/rules/:id", async (c) => {
+    const id = z.string().uuid().parse(c.req.param("id"));
+    const s = await getServices();
+    await s.inbox.deleteRule(await userIdOf(s, c), id);
+    return c.body(null, 204);
+  });
+  app.get("/inbox/unread-count", async (c) => {
+    const s = await getServices();
+    return c.json(await s.inbox.unreadCount(await userIdOf(s, c)));
+  });
 
   // --- me ------------------------------------------------------------------
   app.get("/me", async (c) => {
@@ -283,8 +339,7 @@ export function createWebApiApp(): Hono<Env> {
 
     const s = await getServices();
     const userId = await userIdOf(s, c);
-    const page = await s.entries.list(userId, {
-      stream: parsed.stream,
+    const query = {
       unreadOnly: parsed.filter === "unread",
       order: parsed.sort,
       limit: parsed.limit,
@@ -292,7 +347,11 @@ export function createWebApiApp(): Hono<Env> {
       crawledAfter: parsed.ot,
       crawledBefore: parsed.nt,
       publishedFrom: parsed.pubFrom,
-    });
+    };
+    const page =
+      parsed.stream.type === "inbox"
+        ? await s.inbox.list(userId, query)
+        : await s.entries.list(userId, { ...query, stream: parsed.stream });
     const bucket = process.env.MEDIA_BUCKET;
     const contentItems = await s.articleContent.decorate(userId, page.items);
     const items = bucket
@@ -399,11 +458,17 @@ export function createWebApiApp(): Hono<Env> {
       .parse(await c.req.json().catch(() => ({})));
     const s = await getServices();
     return c.json({
-      updated: await s.entries.markAllRead(
-        await userIdOf(s, c),
-        body.stream ?? { type: "all" },
-        body.olderThan ?? new Date(),
-      ),
+      updated:
+        body.stream?.type === "inbox"
+          ? await s.inbox.markAllRead(
+              await userIdOf(s, c),
+              body.olderThan ?? new Date(),
+            )
+          : await s.entries.markAllRead(
+              await userIdOf(s, c),
+              body.stream ?? { type: "all" },
+              body.olderThan ?? new Date(),
+            ),
     });
   });
 

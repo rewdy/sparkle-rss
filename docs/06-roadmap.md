@@ -3,7 +3,26 @@
 Phases are ordered by dependency and risk retirement, not by calendar. Each phase has
 explicit exit criteria — do not start the next phase until they pass.
 
-## Current state (updated 2026-12-14)
+## Current state (updated 2026-12-17)
+
+### Inbox rules (2026-12-17)
+
+User-owned rules now shape an opt-out web Inbox. Rules support feed/folder scope,
+all/any conditions, title/body text, original feed word count, author, URL/domain,
+body images, and stored thumbnails. Draft preview, editing/toggling/deletion, and
+Filter articles like this… are available. All/Unread and Google Reader retain
+complete membership. Historical entries need no backfill; query-time scans share
+a matcher across Inbox, counts, preview, and scoped bulk reads.
+
+All 579 tests pass, including 15 Google Reader conformance tests. Lint, workspace
+typecheck, web/Lambda builds, strict OpenSpec validation, and desktop/320px
+Chromium acceptance in light/dark pass. Browser checks used an isolated database
+and verified a second account's rule isolation. Local 3,000-entry scans completed
+in 3–179 ms (7–50 queries), including a 99% exclusion fixture. DSQL DDL syntax and
+ASYNC rewriting were reviewed/tested; live DSQL execution and deployment remain
+for the normal reviewed pipeline. OpenSpec `add-inbox-rules` is implemented and
+ready for PR review; no production deployment was performed.
+
 
 Core service integration suites now live in `packages/core/test`. The database
 package no longer depends on core, so plain `pnpm typecheck` can order the workspace
@@ -363,6 +382,12 @@ session-sized chunk. Check one off (and log it in `docs/decisions.md`) as it lan
   immediately and persists across devices.*
 
 **Remaining (in suggested order):**
+- [x] **Inbox rules** (2026-12-17) — opt-out Inbox, owned rule editor/preview,
+      article-based creation, original feed predicates, retroactive evaluation,
+      and scoped counts/bulk reads. All 579 tests and local browser acceptance
+      pass; PR review and deployment pending. See docs 03/05 and OpenSpec
+      `add-inbox-rules`.
+
 - [x] **Channel end view** (2026-11-27) — a reader completion screen for Today,
       Unread, and All after confirmed pagination exhaustion. Returns through the
       existing reader session and preserves the channel view.

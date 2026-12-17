@@ -25,6 +25,13 @@ export * from "./greader/cursor";
 export * from "./greader/id";
 export * from "./greader/path";
 export * from "./greader/time";
+export { parseRule } from "./rules/match";
+export type {
+  RuleCondition,
+  RuleDefinition,
+  RuleDto,
+  RuleInput,
+} from "./rules/types";
 export {
   createApiTokensService,
   createUsersService,
@@ -47,6 +54,7 @@ export {
   deriveWriteToken,
   sha256Hex,
 } from "./services/greader-auth";
+export { createInboxService } from "./services/inbox";
 export {
   backoffMinutes,
   createIngestService,
